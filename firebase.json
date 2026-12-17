@@ -4,6 +4,7 @@
   },
   "hosting": {
     "public": ".",
+    "predeploy": ["node tools/gen-icons.mjs"],
     "ignore": [
       "firebase.json",
       "firestore.rules",
