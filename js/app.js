@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { CATS, CAT, CURS, CUR, COLORS, WALLET_EMOJI, WALLET_EXAMPLES } from './data.js';
 import { createStore } from './store.js';
+import { initPush, checkPush, enablePush, dismissPush, pushBanner, notifyNewExpense } from './push.js';
 import { firebaseConfig, canonicalHost } from './config.js';
 
 /* ───────── helpers ───────── */
@@ -136,6 +137,12 @@ const app = $('#app');
 
 // Inside a Claude artifact the page cannot own the URL, so routes live in memory there.
 const EMBED = !!window.claude?.use;
+// Push only makes sense against the shared backend, never local/embedded mode.
+initPush({
+  enabled: () => !EMBED && !!store?.shared,
+  store: () => store, uid: () => me.uid, memberId: MY, ls, icon, toast,
+  rerender: code => { if (S.route.v === 'wallet' && S.code === code && S.wallet) render(false); },
+});
 let curHash = EMBED ? '' : location.hash;
 function parseRoute() {
   const p = curHash.replace(/^#\/?/, '').split('/');
@@ -184,7 +191,9 @@ function subscribe(code) {
     }
     if (!me.wallets.includes(code)) { me.wallets.unshift(code); saveMe(); }
     saveSum(S.wallet);
-    render(first); first = false;
+    render(first);
+    if (first) checkPush(code); // offer/refresh push registration on entering the wallet
+    first = false;
   }, () => toast('החיבור לענן נכשל. בודקים שוב…', 'err'));
 }
 function saveSum(w) {
@@ -337,6 +346,7 @@ function viewWallet() {
       <button class="icon-btn" data-act="share" aria-label="שיתוף הארנק">${icon('user-plus')}</button>
     </header>
     ${localBanner()}
+    ${pushBanner(w.code)}
     <div class="tab-body">${body}</div>
     <nav class="tabbar" aria-label="ניווט בארנק">
       ${tabBtn('home', 'layout-dashboard', 'סקירה')}${tabBtn('tx', 'receipt', 'הוצאות')}
@@ -593,7 +603,12 @@ async function submitExpense() {
   const editing = !!F.id;
   closeSheet();
   const txId = F.id || newId(), before = editing ? w.tx[txId] : null;
-  try { await store.setTx(w.code, txId, tx); logAct(editing ? 'tx.edit' : 'tx.add', { txId, before, after: tx }); toast(editing ? 'ההוצאה עודכנה' : 'ההוצאה נוספה'); }
+  try {
+    await store.setTx(w.code, txId, tx);
+    logAct(editing ? 'tx.edit' : 'tx.add', { txId, before, after: tx });
+    if (!editing) notifyNewExpense(w.code, txId); // push to split participants, fire-and-forget
+    toast(editing ? 'ההוצאה עודכנה' : 'ההוצאה נוספה');
+  }
   catch { toast('השמירה נכשלה. כדאי לנסות שוב', 'err'); }
 }
 
@@ -963,6 +978,8 @@ const acts = {
     root.dataset.theme = dark ? 'light' : 'dark'; ls.set('pz_theme', root.dataset.theme);
     closeSheet();
   },
+  'push-enable': async () => { await enablePush(S.wallet.code); render(false); },
+  'push-dismiss': () => { dismissPush(S.wallet.code); render(false); },
   'local-info': () => openSheet(`<div class="form"><h2>מצב מקומי</h2><p>האפליקציה עדיין לא מחוברת לענן, ולכן הארנקים נשמרים רק בדפדפן הזה. קוד או קישור הצטרפות יעבדו רק במכשיר הזה.</p><p class="hint">${EMBED ? 'כדי לשמור ולשתף נתונים צריך להיות מחוברים לחשבון Claude.' : 'להפעלת שיתוף אמיתי בין מכשירים צריך להדביק הגדרות Firebase בקובץ <bdi>js/config.js</bdi>. ההוראות נמצאות בקובץ README.'}</p><button class="btn primary wide" data-act="close">הבנתי</button></div>`),
 };
 document.addEventListener('click', e => {
