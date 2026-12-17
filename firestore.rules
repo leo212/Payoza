@@ -11,7 +11,9 @@ service cloud.firestore {
       allow get, create, update: if true;
       allow list, delete: if false;
       match /{sub}/{id} {
-        allow read, write: if sub in ['members', 'tx'];
+        // 'push' holds per-device Web Push subscriptions (endpoint + keys).
+        // An endpoint alone cannot send anything without the Worker's VAPID key.
+        allow read, write: if sub in ['members', 'tx', 'push'];
       }
       // Activity log: append-only, so a deletion or edit always leaves a record.
       match /log/{id} {
