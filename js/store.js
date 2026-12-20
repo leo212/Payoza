@@ -6,7 +6,9 @@
 //   watch(code, cb) -> unsubscribe
 //   delMember(code, uid)
 //   addLog(code, id, entry) / getLog(code) -> newest first
-// Layout: users/{uid}, wallets/{code}, wallets/{code}/members/{uid}, wallets/{code}/tx/{id}
+//   setPushSub(code, deviceUid, sub) / delPushSub(code, deviceUid)
+// Layout: users/{uid}, wallets/{code}, wallets/{code}/members/{uid}, wallets/{code}/tx/{id},
+//         wallets/{code}/push/{deviceUid}
 
 const FB = '10.12.2';
 
@@ -47,6 +49,8 @@ async function firebaseStore(config) {
     },
     setTx: (code, id, data) => setDoc(doc(db, 'wallets', code, 'tx', id), data),
     delTx: (code, id) => deleteDoc(doc(db, 'wallets', code, 'tx', id)),
+    setPushSub: (code, uid, data) => setDoc(doc(db, 'wallets', code, 'push', uid), data),
+    delPushSub: (code, uid) => deleteDoc(doc(db, 'wallets', code, 'push', uid)),
     async fetch(code) {
       const meta = await this.getMeta(code);
       if (!meta) return null;
@@ -97,6 +101,8 @@ function localStore() {
     async getLog(code) { return Object.entries(W(code)?.log || {}).map(([id, e]) => ({ id, ...e })).sort((a, b) => b.ts - a.ts); },
     async setTx(code, id, data) { W(code).tx[id] = data; save(code); },
     async delTx(code, id) { delete W(code).tx[id]; save(code); },
+    async setPushSub(code, uid, data) { (W(code).push ||= {})[uid] = data; save(); },
+    async delPushSub(code, uid) { if (W(code).push) delete W(code).push[uid]; save(); },
     async fetch(code) { return snap(code); },
     watch(code, cb) {
       if (!watchers.has(code)) watchers.set(code, new Set());
@@ -126,6 +132,8 @@ function claudeStore(db) {
     async getLog(code) { return (await W(code).collection('log').orderBy('ts', 'desc').limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() })); },
     setTx: (code, id, d) => W(code).collection('tx').doc(id).set(d),
     delTx: (code, id) => W(code).collection('tx').doc(id).delete(),
+    setPushSub: (code, uid, d) => W(code).collection('push').doc(uid).set(d),
+    delPushSub: (code, uid) => W(code).collection('push').doc(uid).delete(),
     async fetch(code) {
       const meta = await this.getMeta(code);
       if (!meta) return null;

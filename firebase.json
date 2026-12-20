@@ -4,16 +4,20 @@
   },
   "hosting": {
     "public": ".",
+    "predeploy": ["node tools/gen-icons.mjs"],
     "ignore": [
       "firebase.json",
       "firestore.rules",
       "README.md",
       "tools/**",
+      "worker/**",
       "**/.*",
       "**/node_modules/**"
     ],
     "headers": [
       { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "max-age=300" }] },
+      { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "**/*.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] },
       { "source": "fonts/**", "headers": [{ "key": "Cache-Control", "value": "max-age=31536000, immutable" }] }
     ]
   }
