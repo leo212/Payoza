@@ -11,7 +11,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.title || 'Payoza', {
     body: d.body || 'הוצאה חדשה נוספה לארנק',
     icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
+    badge: '/icons/badge-96.png',
     tag: d.tag || 'payoza',
     lang: 'he',
     dir: 'rtl',
